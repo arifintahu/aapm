@@ -172,14 +172,15 @@ More in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/PRODUCT.md](docs/
 
 ## Security
 
-AAPM is **not audited**. Known contract issues found during the migration, including one that lets the owner
-withdraw unclaimed winnings as fees, are listed in [SECURITY.md](SECURITY.md#known-issues) and are not fixed yet.
+AAPM is **not audited**. Known contract issues found during the migration are listed in
+[SECURITY.md](SECURITY.md#known-issues); the fee-accounting bug that let the owner withdraw unclaimed winnings is fixed,
+the others are still open.
 Report vulnerabilities as described there.
 
 ### Before mainnet
 
-1. Fix the known issues in [SECURITY.md](SECURITY.md#known-issues) (fee accounting, empty winning side, owner exit
-   path from smart accounts).
+1. Fix the known issues in [SECURITY.md](SECURITY.md#known-issues) (empty winning side, owner exit path from smart
+   accounts).
 2. Replace owner resolution with an oracle or a dispute window.
 3. Move to ERC-4337 (EntryPoint + paymaster) or add an owner-direct execution path, so funds never depend on one
    relayer being online.

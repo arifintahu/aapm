@@ -34,7 +34,7 @@ account, one nonce and one exact batch. The relayer serializes its own sends to 
   accounts accept transactions only from the gas payer, so a relayer outage freezes funds (see SECURITY.md #3).
 - **The sponsor wallet trusts nobody.** It pays only for allow-listed calls with a valid owner signature, after a
   successful simulation, under a per-IP rate limit.
-- **Users trust the market owner** to resolve honestly and, today, not to call `withdrawFees` on unclaimed
+- **Users trust the market owner** to resolve honestly. `withdrawFees` can only take booked fees, never unclaimed
   winnings (SECURITY.md #1).
 
 ## Configuration

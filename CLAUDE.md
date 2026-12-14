@@ -37,7 +37,8 @@ Rules every contract change must keep:
 - Units: USDC has 6 decimals; fees are basis points (`BASIS_POINTS = 10_000`).
 - Winners never receive more than the pool (fuzz-tested in `testFuzz_payoutsNeverExceedPool`).
 - A signature is valid for one account, one nonce and one exact batch; a failed call must not consume the nonce.
-- Contract logic is unchanged from the Hardhat version. Known issues are listed in [SECURITY.md](SECURITY.md);
+- Fees are booked at resolution in `accumulatedFees`; `withdrawFees` pays out only that, never stakes or unclaimed
+  winnings (regression tests in `test/audit/`). Known issues are listed in [SECURITY.md](SECURITY.md);
   do not change economics or access control without a spec, and fix with a regression test.
 
 ### Relayer (`apps/api/src`)
