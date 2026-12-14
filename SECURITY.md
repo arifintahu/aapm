@@ -16,16 +16,16 @@ affected contract or file, and steps or a test that reproduces it. You should ge
 
 ## Known issues
 
-Found while migrating to Foundry (2026-12-14). Contract logic was intentionally left unchanged; each needs a
-decision on the intended behaviour before it is fixed.
+Found while migrating to Foundry (2026-12-14). Open issues need a decision on the intended behaviour before they
+are fixed; fixed ones have regression tests in `packages/contracts/test/audit/`.
 
 | # | Severity | Where | Issue |
 |---|---|---|---|
-| 1 | High | `PredictionMarket.withdrawFees` | Counts only *active* events as locked. Once an event resolves, every unclaimed winning is treated as a fee, so the owner can withdraw winners' payouts before they claim. |
-| 2 | Medium | `PredictionMarket.claimWinnings` | If nobody bet on the winning side, the losing pool can never be claimed; it is only reachable through `withdrawFees`. No refund or cancel path exists. |
+| 1 | High | `PredictionMarket.withdrawFees` | **Fixed.** Counted only *active* events as locked, so after resolution the owner could withdraw winners' unclaimed payouts as fees. Fees are now booked at resolution (`accumulatedFees`) and only that amount is withdrawable. Regression: `test/audit/WithdrawFees.t.sol`. |
+| 2 | Medium | `PredictionMarket.claimWinnings` | If nobody bet on the winning side, the losing pool can never be claimed; it is booked as fees and goes to the owner through `withdrawFees`. No refund or cancel path exists. |
 | 3 | Medium | `SmartAccount` | Only the gas payer can execute. If the relayer is down or its key is lost, owners cannot move their funds; there is no owner-direct path or recovery. |
 | 4 | Medium | `PredictionMarket` | The owner alone resolves outcomes, with no dispute window or oracle. |
-| 5 | Low | `PredictionMarket.withdrawFees` | Loops over every event ever created: gas grows without bound. |
+| 5 | Low | `PredictionMarket.withdrawFees` | **Fixed** with #1: no longer loops over every event. |
 | 6 | Info | `MockUSDC.faucet` / `faucetTo` | Anyone can mint test tokens. Expected for a testnet mock; never deploy it next to real value. |
 
 The relayer API only sponsors the app's own calls (approve the market, bet, claim, faucet into the caller's own

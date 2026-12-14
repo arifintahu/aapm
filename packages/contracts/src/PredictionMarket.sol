@@ -45,6 +45,9 @@ contract PredictionMarket is Ownable, ReentrancyGuard {
     uint256 public eventCounter;
     uint256 public constant PLATFORM_FEE = 200; // 2% in basis points
     uint256 public constant BASIS_POINTS = 10_000;
+    /// @notice Platform fees earned by resolved events and not yet withdrawn. Only this amount is withdrawable:
+    /// everything else the market holds backs active bets or unclaimed winnings.
+    uint256 public accumulatedFees;
 
     mapping(uint256 => Event) public events;
     mapping(uint256 => Bet[]) public eventBets;
@@ -55,6 +58,7 @@ contract PredictionMarket is Ownable, ReentrancyGuard {
     event BetPlaced(uint256 indexed eventId, address indexed bettor, Outcome prediction, uint256 amount);
     event EventResolved(uint256 indexed eventId, Outcome result);
     event WinningsClaimed(uint256 indexed eventId, address indexed winner, uint256 amount);
+    event FeesWithdrawn(address indexed to, uint256 amount);
 
     constructor(address _bettingToken) Ownable(msg.sender) {
         require(_bettingToken != address(0), "Invalid token address");
@@ -138,6 +142,12 @@ contract PredictionMarket is Ownable, ReentrancyGuard {
 
         eventData.status = EventStatus.Resolved;
         eventData.result = result;
+
+        // Book the fee now, from the same pools claimWinnings pays out of. With no winning bets nobody can claim,
+        // so the whole losing pool is booked (unchanged behaviour; see SECURITY.md #2).
+        uint256 winningPool = result == Outcome.Yes ? eventData.totalYesBets : eventData.totalNoBets;
+        uint256 losingPool = result == Outcome.Yes ? eventData.totalNoBets : eventData.totalYesBets;
+        accumulatedFees += winningPool == 0 ? losingPool : (losingPool * PLATFORM_FEE) / BASIS_POINTS;
 
         emit EventResolved(eventId, result);
     }
@@ -255,22 +265,16 @@ contract PredictionMarket is Ownable, ReentrancyGuard {
     }
 
     /**
-     * @dev Withdraw platform fees (only owner)
+     * @dev Withdraw the platform fees booked by resolved events (only owner). Never touches the stakes of active
+     * events or the unclaimed winnings of resolved ones.
      */
     function withdrawFees() external onlyOwner {
-        uint256 balance = bettingToken.balanceOf(address(this));
+        uint256 amount = accumulatedFees;
+        require(amount > 0, "No fees to withdraw");
 
-        // Calculate total locked funds (active bets)
-        uint256 lockedFunds = 0;
-        for (uint256 i = 0; i < eventCounter; i++) {
-            if (events[i].status == EventStatus.Active) {
-                lockedFunds += events[i].totalPool;
-            }
-        }
+        accumulatedFees = 0;
+        bettingToken.safeTransfer(owner(), amount);
 
-        uint256 availableFees = balance > lockedFunds ? balance - lockedFunds : 0;
-        require(availableFees > 0, "No fees to withdraw");
-
-        bettingToken.safeTransfer(owner(), availableFees);
+        emit FeesWithdrawn(owner(), amount);
     }
 }
