@@ -141,9 +141,9 @@ function BetForm({ market, side, onSideChange, onDone }: { market: Market; side:
         </button>
       )}
 
-      <button type="submit" className={clsx('btn min-h-13 text-base', side === Outcome.Yes ? 'bg-yes border-yes text-white hover:bg-yes/90' : 'bg-no border-no text-white hover:bg-no/90')} disabled={bet.busy || tooMuch}>
+      <button type="submit" className={clsx('btn min-h-13 text-base', side === Outcome.Yes ? 'bg-yes border-yes text-white hover:bg-yes/90' : 'bg-no border-no text-white hover:bg-no/90')} disabled={bet.busy || tooMuch || invalid}>
         {bet.busy ? <Spinner className="size-5" /> : <Zap className="size-5" aria-hidden />}
-        {bet.step === 'signing' ? 'Sign to confirm…' : bet.step === 'relaying' ? 'Placing bet…' : `Bet ${amount ? formatUsdc(amount) : '–'} USDC on ${sideName}`}
+        {bet.step === 'signing' ? 'Sign to confirm…' : bet.step === 'relaying' ? 'Placing bet…' : amount ? `Bet ${formatUsdc(amount)} USDC on ${sideName}` : 'Enter an amount'}
       </button>
       <p className="-mt-3 text-center text-xs text-muted">No gas fee. Approval and bet go out as one transaction.</p>
     </form>

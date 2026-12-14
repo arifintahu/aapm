@@ -15,6 +15,8 @@ export default function App() {
   const [signInOpen, setSignInOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [betting, setBetting] = useState<{ market: Market; side: Outcome }>();
+  // A bet the user started while signed out: it opens as soon as they sign in.
+  const [pendingBet, setPendingBet] = useState<{ market: Market; side: Outcome }>();
 
   const signedIn = status === 'ready';
 
@@ -26,11 +28,27 @@ export default function App() {
       <Header onSignIn={() => setSignInOpen(true)} onAccount={() => setAccountOpen(true)} />
       <main id="main">
         {!signedIn && status !== 'restoring' && <Hero onSignIn={() => setSignInOpen(true)} />}
-        <MarketBoard onBet={(market, side) => (signedIn ? setBetting({ market, side }) : setSignInOpen(true))} />
+        <MarketBoard
+          onBet={(market, side) => {
+            if (signedIn) return setBetting({ market, side });
+            setPendingBet({ market, side });
+            setSignInOpen(true);
+          }}
+        />
       </main>
       <HowItWorks />
 
-      <SignInSheet open={signInOpen} onClose={() => setSignInOpen(false)} />
+      <SignInSheet
+        open={signInOpen}
+        onSignedIn={() => {
+          if (pendingBet) setBetting(pendingBet);
+          setPendingBet(undefined);
+        }}
+        onClose={() => {
+          setSignInOpen(false);
+          setPendingBet(undefined);
+        }}
+      />
       <AccountSheet open={accountOpen} onClose={() => setAccountOpen(false)} />
       <BetSheet
         market={betting?.market}

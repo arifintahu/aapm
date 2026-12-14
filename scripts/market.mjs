@@ -62,7 +62,12 @@ if (command === 'list') {
     fail(`Market #${id} is still open for ${Number(e.endTime - now)}s. Skip ahead first: pnpm chain:skip ${Number(e.endTime - now)}`);
   }
   await send('resolveEvent', [BigInt(id), result]);
-  console.log(`Resolved market #${id} as ${side.toUpperCase()}. Winners can claim in the app.`);
+  const winningPool = result === Outcome.Yes ? e.totalYesBets : e.totalNoBets;
+  console.log(
+    winningPool === 0n
+      ? `Resolved market #${id} as ${side.toUpperCase()}. Nobody bet on it, so every stake is refunded in the app.`
+      : `Resolved market #${id} as ${side.toUpperCase()}. Winners can claim in the app.`,
+  );
 } else if (command === 'cancel') {
   const [id] = args;
   if (!/^\d+$/.test(id ?? '')) fail(USAGE);

@@ -65,16 +65,20 @@ export function MarketCard({ market, phase, now, bets, onBet, onClaim, onVoid, b
             <Hourglass className="size-4" aria-hidden /> Betting closed · awaiting result
           </p>
         )}
-        {phase === 'voidable' &&
-          (onVoid ? (
-            <button type="button" className="btn min-h-12 w-full text-base" onClick={onVoid} disabled={busy}>
-              {busy ? <Spinner /> : <RotateCcw className="size-5" aria-hidden />} Not resolved in time · void and refund
-            </button>
-          ) : (
-            <p className="flex min-h-12 items-center justify-center gap-2 rounded-(--radius-control) border border-dashed border-line-strong text-sm font-medium text-muted">
-              <RotateCcw className="size-4" aria-hidden /> Not resolved in time · can be voided
-            </p>
-          ))}
+        {phase === 'voidable' && (
+          <>
+            <p className="mb-2 text-center text-sm text-muted">Not resolved within 7 days of closing.</p>
+            {onVoid ? (
+              <button type="button" className="btn min-h-12 w-full text-base" onClick={onVoid} disabled={busy}>
+                {busy ? <Spinner /> : <RotateCcw className="size-5" aria-hidden />} Void and refund
+              </button>
+            ) : (
+              <p className="flex min-h-12 items-center justify-center gap-2 rounded-(--radius-control) border border-dashed border-line-strong text-sm font-medium text-muted">
+                <RotateCcw className="size-4" aria-hidden /> Anyone can void it
+              </p>
+            )}
+          </>
+        )}
         {(phase === 'resolved' || phase === 'cancelled') && toClaim > 0n && (
           <button type="button" className="btn btn-primary min-h-12 w-full text-base" onClick={onClaim} disabled={busy}>
             {busy ? <Spinner /> : refund ? <RotateCcw className="size-5" aria-hidden /> : <Trophy className="size-5" aria-hidden />}

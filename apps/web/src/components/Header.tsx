@@ -12,7 +12,7 @@ export function Header({ onSignIn, onAccount }: { onSignIn: () => void; onAccoun
   return (
     <header className="sticky top-0 z-20 border-b border-line/70 bg-paper/85 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
-        <a href="/" className="flex items-center gap-2.5" aria-label="AAPM home">
+        <a href="/" className="flex min-h-11 items-center gap-2.5" aria-label="AAPM home">
           <BrandMark />
           <span className="display text-xl">AAPM</span>
           <span className="chip hidden bg-zap text-ink sm:inline-flex">Gasless</span>
