@@ -72,6 +72,7 @@ pnpm --filter @aapm/web test
 | `pnpm market list` | Markets with state, pool and end time |
 | `pnpm market create "<question>" <duration>` | New market as the owner (Anvil #0); duration `Ns`/`Nm`/`Nh`/`Nd` |
 | `pnpm market resolve <id> <yes\|no>` | Resolve an ended market |
+| `pnpm market cancel <id>` | Cancel a market before resolution; every stake becomes refundable |
 | `pnpm chain:skip [1d]` | Advance the Anvil clock |
 | `pnpm chain:fund <address> [--usdc N] [--eth N]` | Mint test USDC (and set ETH) for any address |
 

@@ -35,6 +35,11 @@ contract SmartAccount is ReentrancyGuard {
         _;
     }
 
+    modifier onlyOwnerOrGasPayer() {
+        require(msg.sender == owner || msg.sender == gasPayer, "SmartAccount: caller is not the owner or gas payer");
+        _;
+    }
+
     constructor(address _owner, address _gasPayer) {
         require(_owner != address(0), "SmartAccount: owner cannot be zero address");
         require(_gasPayer != address(0), "SmartAccount: gas payer cannot be zero address");
@@ -101,6 +106,45 @@ contract SmartAccount is ReentrancyGuard {
         }
 
         emit BatchTransactionExecuted(to, values, data, nonce - 1, txHash);
+        return true;
+    }
+
+    /**
+     * @dev Execute a call directly as the owner, paying your own gas. The exit path when the relayer is unavailable:
+     * no signature is needed because the owner is the caller. Advances the nonce like a relayed transaction.
+     */
+    function execute(address to, uint256 value, bytes calldata data)
+        external
+        onlyOwner
+        nonReentrant
+        returns (bool success)
+    {
+        uint256 currentNonce = nonce++;
+        (success,) = to.call{ value: value }(data);
+        require(success, "SmartAccount: transaction execution failed");
+
+        emit TransactionExecuted(to, value, data, currentNonce, bytes32(0));
+    }
+
+    /**
+     * @dev Execute several calls directly as the owner, paying your own gas. All succeed or the batch reverts.
+     */
+    function executeBatch(address[] calldata to, uint256[] calldata values, bytes[] calldata data)
+        external
+        onlyOwner
+        nonReentrant
+        returns (bool success)
+    {
+        require(to.length == values.length && values.length == data.length, "SmartAccount: arrays length mismatch");
+        require(to.length > 0, "SmartAccount: empty transaction batch");
+
+        uint256 currentNonce = nonce++;
+        for (uint256 i = 0; i < to.length; i++) {
+            (bool txSuccess,) = to[i].call{ value: values[i] }(data[i]);
+            require(txSuccess, "SmartAccount: batch transaction failed");
+        }
+
+        emit BatchTransactionExecuted(to, values, data, currentNonce, bytes32(0));
         return true;
     }
 
@@ -184,9 +228,10 @@ contract SmartAccount is ReentrancyGuard {
     }
 
     /**
-     * @dev Change the gas payer (only current gas payer can do this)
+     * @dev Change the gas payer. The owner can call this too, so an account can move to another relayer when its
+     * relayer is down or its key is lost.
      */
-    function changeGasPayer(address newGasPayer) external onlyGasPayer {
+    function changeGasPayer(address newGasPayer) external onlyOwnerOrGasPayer {
         require(newGasPayer != address(0), "SmartAccount: new gas payer cannot be zero address");
 
         address previousGasPayer = gasPayer;

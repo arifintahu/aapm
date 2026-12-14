@@ -11,4 +11,4 @@ const seconds = Number(m[1]) * { '': 1, s: 1, m: 60, h: 3600, d: 86400 }[m[2]];
 await assertLocalChain('change time');
 await testClient.increaseTime({ seconds });
 await testClient.mine({ blocks: 1 });
-console.log(`Advanced the local chain by ${seconds}s. Ended markets can now be resolved: pnpm market resolve <id> <yes|no>`);
+console.log(`Advanced the local chain by ${seconds}s. Markets can be resolved for 7 days after they end (pnpm market resolve <id> <yes|no>); after that anyone can void them.`);

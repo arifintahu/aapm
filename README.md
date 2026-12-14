@@ -39,6 +39,8 @@ AAPM is for you if you are...
 - ✅ Gasless: users sign, the relayer submits and pays; approve + bet go out as one atomic batch
 - ✅ Relayer checks the owner's signature and an allowlist of calls before spending gas, and simulates first
 - ✅ Parimutuel YES/NO markets: winners take their stake plus a share of the losing pool, minus 2%
+- ✅ Refunds when a market is cancelled, nobody backed the winning side, or the owner misses the 7-day resolution window
+- ✅ Owners can always exit: call their smart account directly or switch relayers
 - ✅ Live odds bar, payout preview that mirrors the contract math, one-tap claim of winnings
 - ✅ Test USDC faucet in the app (1,000 at a time)
 - ✅ Mobile first: bottom sheets on phones, 44px touch targets, WCAG AA colours, reduced-motion support
@@ -104,6 +106,7 @@ pnpm market list
 pnpm market create "Will it rain tomorrow?" 1d
 pnpm chain:skip 1d                  # move the chain clock past the end
 pnpm market resolve 5 yes           # winners can now claim in the app
+pnpm market cancel 2                # every stake becomes refundable
 pnpm chain:fund <address>           # mint 10,000 test USDC to any address
 ```
 
@@ -152,13 +155,14 @@ every variable.
 - **Sign, don't pay:** the app reads the account's EIP-712 hash for the exact batch and nonce, you sign it, and
   the relayer checks the signature and the calls, simulates, and submits `executeBatchTransaction`, paying gas.
 - **Bet:** approve + `placeBet` in one transaction. The odds bar shows each side's share of the pool.
-- **Resolve and claim:** the market owner resolves after the end time. Winners get their stake plus a share of
-  the losing pool, minus 2%, and claim in one tap.
+- **Resolve and claim:** the market owner resolves within 7 days of the end time. Winners get their stake plus a
+  share of the losing pool, minus 2%, and claim in one tap. Cancelled markets, markets nobody won, and markets the
+  owner fails to resolve in time (anyone can void them) refund every stake.
 
 | Contract | Role |
 |---|---|
-| `PredictionMarket` | Yes/no markets in USDC: create (owner), bet, resolve (owner), claim; 2% fee on the losing pool |
-| `SmartAccount` | Per-user account: executes owner-signed calls and batches submitted by the gas payer |
+| `PredictionMarket` | Yes/no markets in USDC: create, resolve and cancel (owner), bet, void after a missed deadline (anyone), claim winnings or refunds; 2% fee on the losing pool |
+| `SmartAccount` | Per-user account: executes owner-signed batches submitted by the gas payer, or calls from the owner directly |
 | `SmartAccountFactory` | Deploys accounts with CREATE2 at a predictable address per owner |
 | `MockUSDC` | 6-decimal test token with an open faucet |
 
@@ -173,19 +177,17 @@ More in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/PRODUCT.md](docs/
 ## Security
 
 AAPM is **not audited**. Known contract issues found during the migration are listed in
-[SECURITY.md](SECURITY.md#known-issues); the fee-accounting bug that let the owner withdraw unclaimed winnings is fixed,
-the others are still open.
+[SECURITY.md](SECURITY.md#known-issues). All are fixed except one: the market owner still decides every outcome.
 Report vulnerabilities as described there.
 
 ### Before mainnet
 
-1. Fix the known issues in [SECURITY.md](SECURITY.md#known-issues) (empty winning side, owner exit path from smart
-   accounts).
-2. Replace owner resolution with an oracle or a dispute window.
-3. Move to ERC-4337 (EntryPoint + paymaster) or add an owner-direct execution path, so funds never depend on one
-   relayer being online.
-4. Run the relayer key in a KMS or HSM, with per-user rate limits and spend caps.
-5. Replace `MockUSDC` with real USDC and get an independent third-party audit.
+1. Replace owner resolution with an oracle or a dispute process: the owner can still pick a dishonest outcome
+   ([SECURITY.md #4](SECURITY.md#known-issues)).
+2. Consider ERC-4337 (EntryPoint + paymaster) so users can switch relayers without holding gas; today the owner exit
+   path needs the owner key and ETH.
+3. Run the relayer key in a KMS or HSM, with per-user rate limits and spend caps.
+4. Replace `MockUSDC` with real USDC and get an independent third-party audit.
 
 ## Development
 

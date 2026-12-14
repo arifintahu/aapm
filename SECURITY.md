@@ -16,17 +16,17 @@ affected contract or file, and steps or a test that reproduces it. You should ge
 
 ## Known issues
 
-Found while migrating to Foundry (2026-12-14). Open issues need a decision on the intended behaviour before they
-are fixed; fixed ones have regression tests in `packages/contracts/test/audit/`.
+Found while migrating to Foundry (2026-12-14). Fixed issues have regression tests in
+`packages/contracts/test/audit/` (`WithdrawFees.t.sol`, `OpenIssues.t.sol`).
 
 | # | Severity | Where | Issue |
 |---|---|---|---|
 | 1 | High | `PredictionMarket.withdrawFees` | **Fixed.** Counted only *active* events as locked, so after resolution the owner could withdraw winners' unclaimed payouts as fees. Fees are now booked at resolution (`accumulatedFees`) and only that amount is withdrawable. Regression: `test/audit/WithdrawFees.t.sol`. |
-| 2 | Medium | `PredictionMarket.claimWinnings` | If nobody bet on the winning side, the losing pool can never be claimed; it is booked as fees and goes to the owner through `withdrawFees`. No refund or cancel path exists. |
-| 3 | Medium | `SmartAccount` | Only the gas payer can execute. If the relayer is down or its key is lost, owners cannot move their funds; there is no owner-direct path or recovery. |
-| 4 | Medium | `PredictionMarket` | The owner alone resolves outcomes, with no dispute window or oracle. |
+| 2 | Medium | `PredictionMarket.claimWinnings` | **Fixed.** If nobody bet on the winning side, the losing pool could never be claimed and went to the owner as fees. Now every stake is refunded through `claimWinnings` and no fee is booked. |
+| 3 | Medium | `SmartAccount` | **Fixed.** Only the gas payer could execute, so a relayer outage or lost relayer key froze every account. The owner can now call `execute` / `executeBatch` directly (paying their own gas) and `changeGasPayer` to move to another relayer. Using this path needs the owner key and some ETH; the app has no button for it, so it is done with a wallet or `cast`. Accounts deployed before this fix do not have it. |
+| 4 | Medium | `PredictionMarket` | **Mitigated.** The owner can `cancelEvent` (full refunds), and if the owner does not resolve within `RESOLUTION_WINDOW` (7 days) after the end, anyone can `voidEvent` and every stake is refunded, so an absent owner can no longer lock funds. **Still open:** the owner alone picks the outcome; a dishonest resolution needs an oracle or dispute process to prevent. |
 | 5 | Low | `PredictionMarket.withdrawFees` | **Fixed** with #1: no longer loops over every event. |
-| 6 | Info | `MockUSDC.faucet` / `faucetTo` | Anyone can mint test tokens. Expected for a testnet mock; never deploy it next to real value. |
+| 6 | Info | `MockUSDC.faucet` / `faucetTo` | **By design.** Anyone can mint test tokens: that is the token's purpose on a local chain or testnet. Never deploy it next to real value. |
 
-The relayer API only sponsors the app's own calls (approve the market, bet, claim, faucet into the caller's own
-account). It checks the owner's signature before spending gas. See `apps/api/src/relayer/policy.ts`.
+The relayer API only sponsors the app's own calls (approve the market, bet, claim winnings or refunds, void an
+abandoned event, faucet into the caller's own account). It checks the owner's signature before spending gas. See `apps/api/src/relayer/policy.ts`.

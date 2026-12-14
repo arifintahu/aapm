@@ -20,7 +20,8 @@ export const MAX_CALLS = 4;
 
 /**
  * Which calls the relayer pays gas for. Only the app's own flows qualify, so the sponsor wallet cannot be used to
- * run arbitrary transactions: approve the market, claim from the faucet into the account, bet, claim winnings.
+ * run arbitrary transactions: approve the market, claim from the faucet into the account, bet, claim winnings or
+ * refunds, and void an event its owner left unresolved.
  */
 export function checkCalls(calls: readonly Call[], ctx: PolicyContext): PolicyResult {
   if (calls.length === 0) return { ok: false, reason: 'No calls to relay.' };
@@ -55,7 +56,9 @@ function checkCall(call: Call, ctx: PolicyContext): PolicyResult {
 
   if (isAddressEqual(call.to, ctx.predictionMarket)) {
     const fn = decode(predictionMarketAbi, call.data);
-    if (fn?.functionName === 'placeBet' || fn?.functionName === 'claimWinnings') return { ok: true };
+    if (fn?.functionName === 'placeBet' || fn?.functionName === 'claimWinnings' || fn?.functionName === 'voidEvent') {
+      return { ok: true };
+    }
     return { ok: false, reason: 'this market function is not sponsored.' };
   }
 

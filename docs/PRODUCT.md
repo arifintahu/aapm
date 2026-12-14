@@ -23,7 +23,10 @@ save a seed phrase, buy a gas token, bridge, approve, then bet. Most people stop
 - Parimutuel: all bets go into one pool per market. Winners get their stake back plus a share of the losing side,
   proportional to their stake, minus a 2% platform fee on the losing side.
 - If nobody bet on the other side, a winning bet only returns the stake.
-- Betting closes at the market's end time (chain time). The owner then resolves YES or NO.
+- If nobody bet on the side that wins, every stake is refunded and no fee is taken.
+- Betting closes at the market's end time (chain time). The owner then has 7 days to resolve YES or NO.
+- The owner can cancel a market before resolving it, and anyone can void a market the owner did not resolve in time.
+  Either way every stake is refunded, without a fee.
 
 ## Success metrics (for a pilot)
 

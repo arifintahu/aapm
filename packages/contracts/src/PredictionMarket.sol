@@ -15,7 +15,10 @@ contract PredictionMarket is Ownable, ReentrancyGuard {
 
     enum EventStatus {
         Active,
-        Resolved
+        Resolved,
+        /// Cancelled by the owner, or voided by anyone once the owner missed the resolution window. Every stake is
+        /// refunded through claimWinnings and no fee is taken.
+        Cancelled
     }
     enum Outcome {
         None,
@@ -45,6 +48,8 @@ contract PredictionMarket is Ownable, ReentrancyGuard {
     uint256 public eventCounter;
     uint256 public constant PLATFORM_FEE = 200; // 2% in basis points
     uint256 public constant BASIS_POINTS = 10_000;
+    /// @notice How long after `endTime` the owner has to resolve. After that the event can only be voided.
+    uint256 public constant RESOLUTION_WINDOW = 7 days;
     /// @notice Platform fees earned by resolved events and not yet withdrawn. Only this amount is withdrawable:
     /// everything else the market holds backs active bets or unclaimed winnings.
     uint256 public accumulatedFees;
@@ -59,6 +64,7 @@ contract PredictionMarket is Ownable, ReentrancyGuard {
     event EventResolved(uint256 indexed eventId, Outcome result);
     event WinningsClaimed(uint256 indexed eventId, address indexed winner, uint256 amount);
     event FeesWithdrawn(address indexed to, uint256 amount);
+    event EventCancelled(uint256 indexed eventId);
 
     constructor(address _bettingToken) Ownable(msg.sender) {
         require(_bettingToken != address(0), "Invalid token address");
@@ -139,17 +145,46 @@ contract PredictionMarket is Ownable, ReentrancyGuard {
         Event storage eventData = events[eventId];
         require(eventData.status == EventStatus.Active, "Event already resolved");
         require(block.timestamp >= eventData.endTime, "Event has not ended yet");
+        require(block.timestamp < eventData.endTime + RESOLUTION_WINDOW, "Resolution window closed");
 
         eventData.status = EventStatus.Resolved;
         eventData.result = result;
 
-        // Book the fee now, from the same pools claimWinnings pays out of. With no winning bets nobody can claim,
-        // so the whole losing pool is booked (unchanged behaviour; see SECURITY.md #2).
+        // Book the fee now, from the same pools claimWinnings pays out of. With no winning bets every stake is
+        // refunded instead, so no fee is taken.
         uint256 winningPool = result == Outcome.Yes ? eventData.totalYesBets : eventData.totalNoBets;
         uint256 losingPool = result == Outcome.Yes ? eventData.totalNoBets : eventData.totalYesBets;
-        accumulatedFees += winningPool == 0 ? losingPool : (losingPool * PLATFORM_FEE) / BASIS_POINTS;
+        if (winningPool > 0) accumulatedFees += (losingPool * PLATFORM_FEE) / BASIS_POINTS;
 
         emit EventResolved(eventId, result);
+    }
+
+    /**
+     * @dev Cancel an event that has not been resolved (only owner). Every bettor can reclaim their stake.
+     * @param eventId The ID of the event
+     */
+    function cancelEvent(uint256 eventId) external onlyOwner {
+        _cancel(eventId);
+    }
+
+    /**
+     * @dev Void an event the owner did not resolve within RESOLUTION_WINDOW after it ended. Callable by anyone, so
+     * stakes cannot be held hostage by an absent owner. Every bettor can reclaim their stake.
+     * @param eventId The ID of the event
+     */
+    function voidEvent(uint256 eventId) external {
+        require(eventId < eventCounter, "Event does not exist");
+        require(block.timestamp >= events[eventId].endTime + RESOLUTION_WINDOW, "Resolution window still open");
+        _cancel(eventId);
+    }
+
+    function _cancel(uint256 eventId) internal {
+        require(eventId < eventCounter, "Event does not exist");
+        Event storage eventData = events[eventId];
+        require(eventData.status == EventStatus.Active, "Event not active");
+
+        eventData.status = EventStatus.Cancelled;
+        emit EventCancelled(eventId);
     }
 
     /**
@@ -160,28 +195,28 @@ contract PredictionMarket is Ownable, ReentrancyGuard {
         require(eventId < eventCounter, "Event does not exist");
 
         Event storage eventData = events[eventId];
-        require(eventData.status == EventStatus.Resolved, "Event not resolved");
+        require(eventData.status != EventStatus.Active, "Event not resolved");
+
+        uint256 winningPool = eventData.result == Outcome.Yes ? eventData.totalYesBets : eventData.totalNoBets;
+        uint256 losingPool = eventData.result == Outcome.Yes ? eventData.totalNoBets : eventData.totalYesBets;
+        // Cancelled, voided, or resolved with nobody on the winning side: every stake comes back, no fee.
+        bool refund = eventData.status == EventStatus.Cancelled || winningPool == 0;
+        uint256 distributionPool = losingPool - (losingPool * PLATFORM_FEE) / BASIS_POINTS;
 
         uint256 totalWinnings = 0;
         uint256[] storage userBetIndices = userEventBets[eventId][msg.sender];
 
         for (uint256 i = 0; i < userBetIndices.length; i++) {
             Bet storage bet = eventBets[eventId][userBetIndices[i]];
+            if (bet.claimed) continue;
 
-            if (!bet.claimed && bet.prediction == eventData.result) {
+            if (refund) {
                 bet.claimed = true;
-
-                // Calculate winnings based on pool distribution
-                uint256 winningPool = eventData.result == Outcome.Yes ? eventData.totalYesBets : eventData.totalNoBets;
-                uint256 losingPool = eventData.result == Outcome.Yes ? eventData.totalNoBets : eventData.totalYesBets;
-
-                if (winningPool > 0) {
-                    // Winner gets their bet back + proportional share of losing pool (minus platform fee)
-                    uint256 platformFee = (losingPool * PLATFORM_FEE) / BASIS_POINTS;
-                    uint256 distributionPool = losingPool - platformFee;
-                    uint256 proportionalWin = (bet.amount * distributionPool) / winningPool;
-                    totalWinnings += bet.amount + proportionalWin;
-                }
+                totalWinnings += bet.amount;
+            } else if (bet.prediction == eventData.result) {
+                bet.claimed = true;
+                // Winner gets their bet back + proportional share of losing pool (minus platform fee)
+                totalWinnings += bet.amount + (bet.amount * distributionPool) / winningPool;
             }
         }
 

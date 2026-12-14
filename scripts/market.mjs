@@ -3,11 +3,12 @@
 //   pnpm market list
 //   pnpm market create "Will it rain tomorrow?" 2d     # duration: Ns | Nm | Nh | Nd
 //   pnpm market resolve 0 yes                          # after the market has ended (see pnpm chain:skip)
+//   pnpm market cancel 0                               # before resolution; every stake becomes refundable
 import { formatUnits } from 'viem';
-import { Outcome, predictionMarketAbi, USDC_DECIMALS } from '@aapm/contracts';
+import { EventStatus, Outcome, predictionMarketAbi, RESOLUTION_WINDOW, USDC_DECIMALS } from '@aapm/contracts';
 import { assertLocalChain, deployer, fail, localDeployment, publicClient } from './lib.mjs';
 
-const USAGE = 'Usage: pnpm market <list | create "<question>" <duration> | resolve <id> <yes|no>>';
+const USAGE = 'Usage: pnpm market <list | create "<question>" <duration> | resolve <id> <yes|no> | cancel <id>>';
 const [command, ...args] = process.argv.slice(2);
 
 await assertLocalChain('manage markets');
@@ -32,7 +33,16 @@ if (command === 'list') {
   const { timestamp: now } = await publicClient.getBlock();
   for (let id = 0n; id < count; id++) {
     const e = await publicClient.readContract({ ...market, functionName: 'getEvent', args: [id] });
-    const state = e.status === 1 ? `resolved ${e.result === Outcome.Yes ? 'YES' : 'NO'}` : e.endTime > now ? 'open' : 'ended, awaiting resolution';
+    const state =
+      e.status === EventStatus.Resolved
+        ? `resolved ${e.result === Outcome.Yes ? 'YES' : 'NO'}`
+        : e.status === EventStatus.Cancelled
+          ? 'cancelled, stakes refundable'
+          : e.endTime > now
+            ? 'open'
+            : e.endTime + RESOLUTION_WINDOW > now
+              ? 'ended, awaiting resolution'
+              : 'resolution window missed, anyone can void it'
     console.log(`#${id}  ${e.question}\n     ${state} · pool ${formatUnits(e.totalPool, USDC_DECIMALS)} mUSDC · ends ${new Date(Number(e.endTime) * 1000).toISOString()}`);
   }
   if (count === 0n) console.log('No markets yet.');
@@ -53,6 +63,11 @@ if (command === 'list') {
   }
   await send('resolveEvent', [BigInt(id), result]);
   console.log(`Resolved market #${id} as ${side.toUpperCase()}. Winners can claim in the app.`);
+} else if (command === 'cancel') {
+  const [id] = args;
+  if (!/^\d+$/.test(id ?? '')) fail(USAGE);
+  await send('cancelEvent', [BigInt(id)]);
+  console.log(`Cancelled market #${id}. Bettors can claim their stakes back in the app.`);
 } else {
   fail(USAGE);
 }

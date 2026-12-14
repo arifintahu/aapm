@@ -18,8 +18,11 @@ export const Outcome = { None: 0, Yes: 1, No: 2 } as const;
 export type Outcome = (typeof Outcome)[keyof typeof Outcome];
 
 /** Matches `PredictionMarket.EventStatus`. */
-export const EventStatus = { Active: 0, Resolved: 1 } as const;
+export const EventStatus = { Active: 0, Resolved: 1, Cancelled: 2 } as const;
 export type EventStatus = (typeof EventStatus)[keyof typeof EventStatus];
+
+/** `PredictionMarket.RESOLUTION_WINDOW`: after `endTime + RESOLUTION_WINDOW` anyone can void an unresolved event. */
+export const RESOLUTION_WINDOW = 7n * 24n * 60n * 60n;
 
 /** MockUSDC decimals. */
 export const USDC_DECIMALS = 6;
