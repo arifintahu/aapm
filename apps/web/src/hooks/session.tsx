@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Address } from 'viem';
+import { errorMessage } from '@/lib/errors';
 import { ensureAccount } from '@/lib/relay';
 import { guestSigner, hasGuestKey, type Signer } from '@/lib/signer';
 import { connectSocial, restoreSocial } from '@/lib/web3auth';
@@ -50,7 +51,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         await activate(await connect());
       } catch (err) {
         setStatus('signedOut');
-        setError(err instanceof Error ? err.message : String(err));
+        setError(errorMessage(err));
         throw err;
       }
     },

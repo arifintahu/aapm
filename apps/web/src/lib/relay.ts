@@ -5,13 +5,19 @@ import type { Call } from './calls';
 import type { Signer } from './signer';
 
 async function post<T>(path: string, body: unknown): Promise<T> {
-  const res = await fetch(`${API_URL}${path}`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(body),
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    // The browser reports a down server, a wrong port and a CORS refusal all as the same opaque TypeError.
+    throw new Error(`Cannot reach the relayer at ${API_URL}. Check that the API is running and that VITE_API_URL points to it.`);
+  }
   const json = (await res.json().catch(() => ({}))) as { message?: string } & T;
-  if (!res.ok) throw new Error(json.message ?? `Relayer error (${res.status}).`);
+  if (!res.ok) throw new Error(json.message ?? `Relayer error (${res.status}) at ${API_URL}.`);
   return json;
 }
 
