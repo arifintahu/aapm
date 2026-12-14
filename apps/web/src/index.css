@@ -1,0 +1,149 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque", "Inter", ui-sans-serif, system-ui, sans-serif;
+
+  /* "Odds ticket" palette: warm paper, ink, and a YES/NO pair that always ships with an icon and a label. */
+  --color-paper: #F4F1EA;
+  --color-surface: #FFFFFF;
+  --color-sunken: #EEEAE0;
+  --color-line: #DDD6C8;
+  --color-line-strong: #B9B1A1;
+  --color-ink: #14161A;
+  --color-muted: #5B5F66;
+  --color-yes: #0B6E51;
+  --color-yes-soft: #DCF1E8;
+  --color-no: #B03A0B;
+  --color-no-soft: #FBE5D8;
+  /* Highlight for "free / gasless" moments. A fill behind ink text, never text itself. */
+  --color-zap: #D4F25A;
+
+  --radius-card: 20px;
+  --radius-control: 12px;
+  --shadow-card: 0 1px 0 rgb(20 22 26 / 0.04), 0 8px 24px -12px rgb(20 22 26 / 0.18);
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    @apply min-h-dvh bg-paper font-sans text-ink antialiased;
+    font-variant-numeric: tabular-nums;
+    touch-action: manipulation;
+  }
+  :focus-visible {
+    @apply outline-3 outline-offset-2 outline-ink;
+  }
+  ::selection {
+    @apply bg-zap;
+  }
+}
+
+@layer components {
+  .display {
+    font-family: var(--font-display);
+    font-weight: 750;
+    letter-spacing: -0.025em;
+  }
+  .card {
+    @apply rounded-(--radius-card) border border-line bg-surface shadow-(--shadow-card);
+  }
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold;
+  }
+  .btn {
+    @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-(--radius-control) border border-line-strong bg-surface px-4 text-sm font-semibold text-ink transition-[background-color,border-color,transform] duration-150 select-none hover:border-ink active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:border-line-strong disabled:active:scale-100;
+  }
+  .btn-primary {
+    @apply border-ink bg-ink text-white hover:bg-[#2A2D33];
+  }
+  .btn-yes {
+    @apply border-yes/30 bg-yes-soft text-yes hover:border-yes;
+  }
+  .btn-no {
+    @apply border-no/30 bg-no-soft text-no hover:border-no;
+  }
+  .btn-ghost {
+    @apply border-transparent bg-transparent hover:border-transparent hover:bg-sunken;
+  }
+  .field {
+    @apply min-h-12 w-full rounded-(--radius-control) border border-line-strong bg-surface px-3 text-base text-ink placeholder:text-muted/70 focus-visible:border-ink;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Native dialog: bottom sheet on phones, centered card from sm up. */
+dialog.sheet {
+  margin: auto auto 0;
+  width: 100%;
+  max-width: 100%;
+  /* auto would stretch to max-height, because a modal dialog is positioned with inset: 0 */
+  height: fit-content;
+  max-height: 92dvh;
+  border-radius: 24px 24px 0 0;
+  padding: 0;
+  border: 0;
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
+dialog.sheet::backdrop {
+  background: rgb(20 22 26 / 0.5);
+  backdrop-filter: blur(2px);
+}
+dialog.sheet[open] {
+  animation: sheet-up 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@media (min-width: 640px) {
+  dialog.sheet {
+    margin: auto;
+    max-width: min(460px, calc(100% - 2rem));
+    max-height: 90dvh;
+    border-radius: 24px;
+  }
+  dialog.sheet[open] {
+    animation-name: sheet-fade;
+  }
+}
+
+/* Toast stack is a manual popover so it renders in the top layer, above open dialogs. */
+.toast-layer {
+  inset: auto 0 0 0;
+  margin: 0;
+  width: 100%;
+  max-width: none;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  overflow: visible;
+}
+
+/* Odds bar fill: grows from the split, so a change in odds reads as movement, not a redraw. */
+.odds-fill {
+  transition: width 400ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes sheet-up {
+  from { transform: translateY(24px); opacity: 0; }
+}
+@keyframes sheet-fade {
+  from { transform: scale(0.97); opacity: 0; }
+}
+@keyframes shimmer {
+  to { background-position: -200% 0; }
+}
+.skeleton {
+  background: linear-gradient(90deg, var(--color-sunken) 25%, #F7F4EE 50%, var(--color-sunken) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+}

@@ -1,0 +1,11 @@
+node_modules
+**/node_modules
+**/.turbo
+**/dist
+.git
+**/.env
+**/.env.local
+packages/contracts/lib
+packages/contracts/out
+packages/contracts/cache
+packages/contracts/broadcast

@@ -1,27 +1,31 @@
 {
-  "name": "aapm-workspace",
-  "version": "1.0.0",
-  "description": "Gasless Prediction Market Betting Platform - Multi-project workspace",
+  "name": "aapm",
   "private": true,
+  "description": "AAPM: prediction markets with social login, smart accounts and gasless betting (contracts, relayer API, web app)",
+  "license": "MIT",
+  "packageManager": "pnpm@12.29.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "type": "module",
   "scripts": {
-    "install:all": "npm install && npm install --prefix contracts && npm install --prefix backend && npm install --prefix frontend",
-    "dev:contracts": "npm run node --prefix contracts",
-    "dev:backend": "npm run dev --prefix backend",
-    "dev:frontend": "npm run dev --prefix frontend",
-    "dev": "concurrently \"npm run dev:backend\" \"npm run dev:frontend\"",
-    "build:contracts": "npm run compile --prefix contracts",
-    "build:backend": "npm run build --prefix backend",
-    "build:frontend": "npm run build --prefix frontend",
-    "build:all": "npm run build:contracts && npm run build:backend && npm run build:frontend",
-    "test:contracts": "npm run test --prefix contracts",
-    "lint:frontend": "npm run lint --prefix frontend",
-    "clean": "rimraf contracts/artifacts contracts/cache contracts/typechain-types backend/dist frontend/dist"
+    "build": "turbo run build",
+    "dev": "turbo run dev",
+    "lint": "turbo run lint",
+    "test": "turbo run test",
+    "typecheck": "turbo run typecheck",
+    "format": "turbo run format",
+    "local": "git submodule update --init --recursive && docker compose up -d --build && node scripts/wait-for-stack.mjs",
+    "local:logs": "docker compose logs -f",
+    "local:down": "docker compose down -v",
+    "contracts:deploy": "pnpm --filter @aapm/contracts deploy:testnet",
+    "market": "node scripts/market.mjs",
+    "chain:skip": "node scripts/skip-time.mjs",
+    "chain:fund": "node scripts/fund.mjs"
   },
   "devDependencies": {
-    "concurrently": "^9.2.0",
-    "rimraf": "^6.0.1"
-  },
-  "keywords": ["blockchain", "ethereum", "prediction-market", "web3", "gasless", "workspace"],
-  "author": "",
-  "license": "MIT"
+    "@aapm/contracts": "workspace:*",
+    "turbo": "^2.11.14",
+    "viem": "^2.58.13"
+  }
 }
