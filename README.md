@@ -19,7 +19,7 @@ Winners split the losing side's pool minus a 2% fee. It ships with the contracts
 app and a block explorer, and runs on your laptop with one command.
 
 <div align="center">
-  <img src="docs/images/markets.png" alt="AAPM markets board: five open markets, each with a countdown chip, the question, a YES/NO odds bar such as 60% yes and 40% no on 'Will ETH close above $5,000 on Friday?', the pool size, Bet Yes and Bet No buttons, and a 100 USDC stake shown on the Fed rate cut market; the header shows a 929.40 USDC balance" width="860" />
+  <img src="docs/images/markets.png" alt="AAPM markets board with five open markets, each showing a countdown chip, the question, a YES/NO odds bar (for example 58% yes and 42% no on 'Will ETH close above $5,000 on Friday?'), the pool size, the account's own stake, and Bet Yes and Bet No buttons; the header shows a 750.00 USDC balance" width="860" />
 </div>
 
 ## Why AAPM?
@@ -147,7 +147,7 @@ every variable.
 <div align="center">
   <img src="docs/images/mobile-home.png" alt="AAPM on a phone, signed out: the headline 'Call it. Yes or no.', a Start betting button and three points: sign in with Google, never pay gas, just USDC" width="280" />
   &nbsp;&nbsp;
-  <img src="docs/images/mobile-bet.png" alt="Bet sheet on a phone for 'Will ETH close above $5,000 on Friday?': Yes selected, 100 USDC entered, payout of 160.25 USDC (1.60x) if Yes wins, and a 'Bet 100.00 USDC on Yes' button noting there is no gas fee" width="280" />
+  <img src="docs/images/mobile-bet.png" alt="Bet sheet on a phone for 'Will ETH close above $5,000 on Friday?': Yes selected, 100 USDC entered, a payout of 164.61 USDC (1.64x) if Yes wins, and a 'Bet 100.00 USDC on Yes' button noting there is no gas fee" width="280" />
 </div>
 
 - **Sign in:** Google (via Web3Auth) or a guest key gives you a signing key. The relayer deploys your smart
@@ -158,6 +158,10 @@ every variable.
 - **Resolve and claim:** the market owner resolves within 7 days of the end time. Winners get their stake plus a
   share of the losing pool, minus 2%, and claim in one tap. Cancelled markets, markets nobody won, and markets the
   owner fails to resolve in time (anyone can void them) refund every stake.
+
+<div align="center">
+  <img src="docs/images/my-bets.png" alt="My bets after markets close: 364.67 USDC to claim in total; a snow market that resolved Yes with nobody on Yes offers 'Claim refund 40.00 USDC'; a SOL ETF market not resolved within 7 days of closing offers 'Void and refund'; a Fed market that resolved Yes offers 'Claim 264.67 USDC'; and a cancelled ETH market offers 'Claim refund 60.00 USDC'" width="860" />
+</div>
 
 | Contract | Role |
 |---|---|
