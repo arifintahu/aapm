@@ -2,10 +2,10 @@ import { useState } from 'react';
 import { CircleAlert, SearchX, Trophy } from 'lucide-react';
 import clsx from 'clsx';
 import type { Outcome } from '@aapm/contracts';
-import { claimCall } from '@/lib/calls';
+import { claimCall, voidCall } from '@/lib/calls';
 import { formatUsdc } from '@/lib/format';
-import { claimable } from '@/lib/odds';
-import { phaseOf, useChainTime, useMarkets, useMyBets, type Market, type Phase } from '@/hooks/useMarkets';
+import { claimable, isRefund } from '@/lib/odds';
+import { phaseOf, useChainTime, useMarkets, useMyBets, type Market } from '@/hooks/useMarkets';
 import { useRelay } from '@/hooks/useRelay';
 import { useSession } from '@/hooks/session';
 import { MarketCard, MarketCardSkeleton } from './MarketCard';
@@ -47,14 +47,19 @@ export function MarketBoard({ onBet }: MarketBoardProps) {
     mine: bets ? [...bets.values()].filter((b) => b.length > 0).length : 0,
   };
   const totalClaimable = withPhase.reduce(
-    (sum, { market, phase }) => (phase === 'resolved' ? sum + claimable(market, market.result, bets?.get(market.id) ?? []) : sum),
+    (sum, { market }) => sum + claimable(market, bets?.get(market.id) ?? []),
     0n,
   );
 
-  async function onClaim(m: Market, phase: Phase) {
-    if (phase !== 'resolved') return;
+  async function onClaim(m: Market) {
     setClaimingId(m.id);
-    await claim.run(claimCall(m.id), 'Winnings claimed to your account.');
+    await claim.run(claimCall(m.id), isRefund(m) ? 'Refund claimed to your account.' : 'Winnings claimed to your account.');
+    setClaimingId(undefined);
+  }
+
+  async function onVoid(m: Market) {
+    setClaimingId(m.id);
+    await claim.run(voidCall(m.id), 'Market voided. Every stake can now be refunded.');
     setClaimingId(undefined);
   }
 
@@ -118,8 +123,9 @@ export function MarketBoard({ onBet }: MarketBoardProps) {
               now={now}
               bets={bets?.get(market.id)}
               onBet={(side) => onBet(market, side)}
-              onClaim={() => onClaim(market, phase)}
-              claiming={claimingId === market.id}
+              onClaim={() => onClaim(market)}
+              onVoid={account ? () => onVoid(market) : undefined}
+              busy={claimingId === market.id}
             />
           ))}
         </div>

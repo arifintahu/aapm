@@ -28,14 +28,17 @@ deeper docs are in [docs/](docs).
 
 | Contract | Role |
 |---|---|
-| `PredictionMarket.sol` | Owner creates and resolves yes/no events; anyone bets USDC before `endTime`; winners claim stake + share of the losing pool minus `PLATFORM_FEE` (2%). |
-| `SmartAccount.sol` | Owner-signed `executeTransaction` / `executeBatchTransaction`, callable only by `gasPayer`. Hash is EIP-712 style over (calls, nonce) with the account address in the domain; accepts raw or `personal_sign` signatures. |
+| `PredictionMarket.sol` | Owner creates, resolves (within `RESOLUTION_WINDOW` after `endTime`) and cancels yes/no events; anyone bets USDC before `endTime` and can `voidEvent` once the window has passed; `claimWinnings` pays winners stake + share of the losing pool minus `PLATFORM_FEE` (2%), or refunds every stake when the event is cancelled or nobody backed the winner. |
+| `SmartAccount.sol` | Owner-signed `executeTransaction` / `executeBatchTransaction`, callable only by `gasPayer`; `execute` / `executeBatch` for the owner directly (exit path); owner or gas payer can `changeGasPayer`. Hash is EIP-712 style over (calls, nonce) with the account address in the domain; accepts raw or `personal_sign` signatures. |
 | `SmartAccountFactory.sol` | CREATE2 deployment, `getSmartAccountAddress`, registry of accounts. |
 | `MockUSDC.sol` | 6-decimal test token, open `faucet` / `faucetTo` up to 10,000. |
 
 Rules every contract change must keep:
 - Units: USDC has 6 decimals; fees are basis points (`BASIS_POINTS = 10_000`).
-- Winners never receive more than the pool (fuzz-tested in `testFuzz_payoutsNeverExceedPool`).
+- Winners never receive more than the pool (fuzz-tested in `testFuzz_payoutsNeverExceedPool`); refunds return
+  exactly the stakes and take no fee (`testFuzz_cancelRefundsExactStakes`).
+- Stakes can always leave: an event is resolved, cancelled, or voidable by anyone after `RESOLUTION_WINDOW`; an
+  account owner can always execute directly. Do not remove these exit paths.
 - A signature is valid for one account, one nonce and one exact batch; a failed call must not consume the nonce.
 - Fees are booked at resolution in `accumulatedFees`; `withdrawFees` pays out only that, never stakes or unclaimed
   winnings (regression tests in `test/audit/`). Known issues are listed in [SECURITY.md](SECURITY.md);
@@ -44,7 +47,7 @@ Rules every contract change must keep:
 ### Relayer (`apps/api/src`)
 
 - `relayer/policy.ts` decides what the sponsor wallet pays for: `approve(market)`, `faucetTo(own account)`,
-  `placeBet`, `claimWinnings`; no native value; at most 4 calls. Any new app flow must be added here, with a test.
+  `placeBet`, `claimWinnings`, `voidEvent`; no native value; at most 4 calls. Any new app flow must be added here, with a test.
 - `relayer/relayer.ts`: `ensureAccount` deploys; `relay` verifies the signature off-chain, simulates, sends and waits.
   All sends go through `SerialQueue` so the relayer's nonce never races.
 - `app.ts` builds routes from an injected `Relayer`, so route tests use a fake. Errors: `RelayError(status, message)`

@@ -18,12 +18,14 @@ const approve = (spender: Address) =>
 const faucetTo = (to: Address) => usdc(encodeFunctionData({ abi: mockUsdcAbi, functionName: 'faucetTo', args: [to] }));
 const placeBet = market(encodeFunctionData({ abi: predictionMarketAbi, functionName: 'placeBet', args: [0n, 1, 100n] }));
 const claim = market(encodeFunctionData({ abi: predictionMarketAbi, functionName: 'claimWinnings', args: [0n] }));
+const voidEvent = market(encodeFunctionData({ abi: predictionMarketAbi, functionName: 'voidEvent', args: [0n] }));
 
 describe('checkCalls', () => {
-  it('sponsors the app flows: approve + bet, faucet, claim', () => {
+  it('sponsors the app flows: approve + bet, faucet, claim, void an abandoned event', () => {
     expect(checkCalls([approve(ctx.predictionMarket), placeBet], ctx)).toEqual({ ok: true });
     expect(checkCalls([faucetTo(ctx.account)], ctx)).toEqual({ ok: true });
     expect(checkCalls([claim], ctx)).toEqual({ ok: true });
+    expect(checkCalls([voidEvent], ctx)).toEqual({ ok: true });
   });
 
   it('accepts addresses in any case', () => {
@@ -52,6 +54,8 @@ describe('checkCalls', () => {
       encodeFunctionData({ abi: predictionMarketAbi, functionName: 'createEvent', args: ['q', 60n] }),
     );
     expect(checkCalls([create], ctx).ok).toBe(false);
+    const cancel = market(encodeFunctionData({ abi: predictionMarketAbi, functionName: 'cancelEvent', args: [0n] }));
+    expect(checkCalls([cancel], ctx).ok).toBe(false);
   });
 
   it('rejects unknown contracts, native value, garbage calldata and oversized batches', () => {

@@ -189,9 +189,9 @@ contract SmartAccountTest is Base {
 
     // --- Admin ---
 
-    function test_changeGasPayer_onlyGasPayer() public {
+    function test_changeGasPayer_onlyOwnerOrGasPayer() public {
         vm.prank(alice);
-        vm.expectRevert(bytes("SmartAccount: caller is not the gas payer"));
+        vm.expectRevert(bytes("SmartAccount: caller is not the owner or gas payer"));
         account.changeGasPayer(alice);
 
         vm.prank(relayer);

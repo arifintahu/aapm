@@ -1,4 +1,4 @@
-import { Outcome } from '@aapm/contracts';
+import { EventStatus, Outcome } from '@aapm/contracts';
 
 /** `PredictionMarket.PLATFORM_FEE` / `BASIS_POINTS`: 2% of the losing pool. */
 export const FEE_BPS = 200n;
@@ -42,19 +42,37 @@ export function multiplier(payout: bigint, amount: bigint): number {
   return Number((payout * 100n) / amount) / 100;
 }
 
+export interface Settled extends Pools {
+  status: number;
+  result: number;
+}
+
 /**
- * Unclaimed winnings for a resolved market. Mirrors `PredictionMarket.claimWinnings`: per winning, unclaimed bet,
- * stake + its share of the losing pool after the fee (rounded down per bet).
+ * Whether every stake comes back instead of a payout: the market was cancelled or voided, or it resolved with
+ * nobody on the winning side. Mirrors the `refund` branch of `PredictionMarket.claimWinnings`.
  */
-export function claimable(pools: Pools, result: number, bets: readonly UserBet[]): bigint {
-  const winning = result === Outcome.Yes ? pools.totalYesBets : pools.totalNoBets;
-  const losing = result === Outcome.Yes ? pools.totalNoBets : pools.totalYesBets;
-  if (winning === 0n) return 0n;
+export function isRefund(m: Settled): boolean {
+  if (m.status === EventStatus.Cancelled) return true;
+  if (m.status !== EventStatus.Resolved) return false;
+  return (m.result === Outcome.Yes ? m.totalYesBets : m.totalNoBets) === 0n;
+}
+
+/**
+ * What the account can claim now. Mirrors `PredictionMarket.claimWinnings`: refunds return every unclaimed stake;
+ * otherwise each unclaimed winning bet gets its stake + its share of the losing pool after the fee (rounded down
+ * per bet). Zero while the market is still active.
+ */
+export function claimable(m: Settled, bets: readonly UserBet[]): bigint {
+  if (m.status === EventStatus.Active) return 0n;
+  const refund = isRefund(m);
+  const winning = m.result === Outcome.Yes ? m.totalYesBets : m.totalNoBets;
+  const losing = m.result === Outcome.Yes ? m.totalNoBets : m.totalYesBets;
   const distribution = losing - (losing * FEE_BPS) / BPS;
   let total = 0n;
   for (const bet of bets) {
-    if (bet.claimed || bet.prediction !== result) continue;
-    total += bet.amount + (bet.amount * distribution) / winning;
+    if (bet.claimed) continue;
+    if (refund) total += bet.amount;
+    else if (bet.prediction === m.result) total += bet.amount + (bet.amount * distribution) / winning;
   }
   return total;
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { Outcome } from '@aapm/contracts';
-import { claimable, multiplier, potentialPayout, yesPercent } from '../odds';
+import { EventStatus, Outcome } from '@aapm/contracts';
+import { claimable, isRefund, multiplier, potentialPayout, yesPercent } from '../odds';
 
 const U = 1_000_000n;
 
@@ -33,6 +33,7 @@ describe('potentialPayout (mirrors calculatePotentialWinnings)', () => {
 
 describe('claimable (mirrors claimWinnings)', () => {
   const pools = { totalYesBets: 200n * U, totalNoBets: 100n * U };
+  const resolved = (result: number) => ({ ...pools, status: EventStatus.Resolved, result });
 
   it('sums unclaimed winning bets', () => {
     const bets = [
@@ -41,11 +42,34 @@ describe('claimable (mirrors claimWinnings)', () => {
       { prediction: Outcome.No, amount: 10n * U, claimed: false },
     ];
     // Each YES bet gets stake + stake * 98 / 200.
-    expect(claimable(pools, Outcome.Yes, bets)).toBe(50n * U + 24_500_000n + 150n * U + 73_500_000n);
+    expect(claimable(resolved(Outcome.Yes), bets)).toBe(50n * U + 24_500_000n + 150n * U + 73_500_000n);
   });
 
   it('is zero for losers and for already-claimed bets', () => {
-    expect(claimable(pools, Outcome.No, [{ prediction: Outcome.Yes, amount: U, claimed: false }])).toBe(0n);
-    expect(claimable(pools, Outcome.Yes, [{ prediction: Outcome.Yes, amount: U, claimed: true }])).toBe(0n);
+    expect(claimable(resolved(Outcome.No), [{ prediction: Outcome.Yes, amount: U, claimed: false }])).toBe(0n);
+    expect(claimable(resolved(Outcome.Yes), [{ prediction: Outcome.Yes, amount: U, claimed: true }])).toBe(0n);
+  });
+
+  it('is zero while the market is active', () => {
+    const active = { ...pools, status: EventStatus.Active, result: Outcome.None };
+    expect(claimable(active, [{ prediction: Outcome.Yes, amount: U, claimed: false }])).toBe(0n);
+  });
+
+  it('refunds every unclaimed stake when cancelled or voided', () => {
+    const cancelled = { ...pools, status: EventStatus.Cancelled, result: Outcome.None };
+    const bets = [
+      { prediction: Outcome.Yes, amount: 30n * U, claimed: false },
+      { prediction: Outcome.No, amount: 20n * U, claimed: false },
+      { prediction: Outcome.No, amount: 5n * U, claimed: true },
+    ];
+    expect(isRefund(cancelled)).toBe(true);
+    expect(claimable(cancelled, bets)).toBe(50n * U);
+  });
+
+  it('refunds losers when nobody was on the winning side', () => {
+    const noWinners = { totalYesBets: 0n, totalNoBets: 100n * U, status: EventStatus.Resolved, result: Outcome.Yes };
+    expect(isRefund(noWinners)).toBe(true);
+    expect(claimable(noWinners, [{ prediction: Outcome.No, amount: 40n * U, claimed: false }])).toBe(40n * U);
+    expect(isRefund(resolved(Outcome.Yes))).toBe(false);
   });
 });

@@ -1,8 +1,8 @@
-import { CircleCheck, CircleX, Clock, Hourglass, Trophy, Users } from 'lucide-react';
+import { Ban, CircleCheck, CircleX, Clock, Hourglass, RotateCcw, Trophy, Users } from 'lucide-react';
 import clsx from 'clsx';
 import { Outcome } from '@aapm/contracts';
 import { formatDate, formatUsdc, formatUsdcCompact, timeLeft } from '@/lib/format';
-import { claimable, type UserBet } from '@/lib/odds';
+import { claimable, isRefund, type UserBet } from '@/lib/odds';
 import type { Market, Phase } from '@/hooks/useMarkets';
 import { OddsBar } from './OddsBar';
 import { Spinner } from './ui/Spinner';
@@ -14,12 +14,16 @@ interface MarketCardProps {
   bets: UserBet[] | undefined;
   onBet: (side: Outcome) => void;
   onClaim: () => void;
-  claiming: boolean;
+  /** Void a market the owner left unresolved past the window. Undefined when signed out. */
+  onVoid?: () => void;
+  /** A claim or void for this market is in flight. */
+  busy: boolean;
 }
 
-export function MarketCard({ market, phase, now, bets, onBet, onClaim, claiming }: MarketCardProps) {
+export function MarketCard({ market, phase, now, bets, onBet, onClaim, onVoid, busy }: MarketCardProps) {
   const staked = (bets ?? []).reduce((sum, b) => sum + b.amount, 0n);
-  const toClaim = phase === 'resolved' ? claimable(market, market.result, bets ?? []) : 0n;
+  const toClaim = claimable(market, bets ?? []);
+  const refund = isRefund(market);
   const won = market.result === Outcome.Yes ? 'YES' : 'NO';
 
   return (
@@ -61,18 +65,34 @@ export function MarketCard({ market, phase, now, bets, onBet, onClaim, claiming 
             <Hourglass className="size-4" aria-hidden /> Betting closed · awaiting result
           </p>
         )}
-        {phase === 'resolved' &&
-          (toClaim > 0n ? (
-            <button type="button" className="btn btn-primary min-h-12 w-full text-base" onClick={onClaim} disabled={claiming}>
-              {claiming ? <Spinner /> : <Trophy className="size-5" aria-hidden />}
-              Claim {formatUsdc(toClaim)} USDC
+        {phase === 'voidable' &&
+          (onVoid ? (
+            <button type="button" className="btn min-h-12 w-full text-base" onClick={onVoid} disabled={busy}>
+              {busy ? <Spinner /> : <RotateCcw className="size-5" aria-hidden />} Not resolved in time · void and refund
             </button>
           ) : (
+            <p className="flex min-h-12 items-center justify-center gap-2 rounded-(--radius-control) border border-dashed border-line-strong text-sm font-medium text-muted">
+              <RotateCcw className="size-4" aria-hidden /> Not resolved in time · can be voided
+            </p>
+          ))}
+        {(phase === 'resolved' || phase === 'cancelled') && toClaim > 0n && (
+          <button type="button" className="btn btn-primary min-h-12 w-full text-base" onClick={onClaim} disabled={busy}>
+            {busy ? <Spinner /> : refund ? <RotateCcw className="size-5" aria-hidden /> : <Trophy className="size-5" aria-hidden />}
+            {refund ? 'Claim refund' : 'Claim'} {formatUsdc(toClaim)} USDC
+          </button>
+        )}
+        {phase === 'cancelled' && toClaim === 0n && (
+          <p className="flex min-h-12 items-center justify-center gap-2 rounded-(--radius-control) bg-sunken text-sm font-medium">
+            Cancelled · stakes refunded
+          </p>
+        )}
+        {phase === 'resolved' &&
+          toClaim === 0n && (
             <p className="flex min-h-12 items-center justify-center gap-2 rounded-(--radius-control) bg-sunken text-sm font-medium">
               Resolved <strong className={clsx(won === 'YES' ? 'text-yes' : 'text-no')}>{won}</strong>
               {staked > 0n && <span className="text-muted">· {bets!.some((b) => b.claimed) ? 'claimed' : 'no winnings'}</span>}
             </p>
-          ))}
+          )}
       </div>
     </article>
   );
@@ -86,10 +106,17 @@ function StatusChip({ phase, market, now }: { phase: Phase; market: Market; now:
       </span>
     );
   }
-  if (phase === 'awaiting') {
+  if (phase === 'awaiting' || phase === 'voidable') {
     return (
       <span className="chip bg-sunken text-muted">
         <Hourglass className="size-3.5" aria-hidden /> Closed
+      </span>
+    );
+  }
+  if (phase === 'cancelled') {
+    return (
+      <span className="chip bg-sunken text-muted">
+        <Ban className="size-3.5" aria-hidden /> Cancelled
       </span>
     );
   }

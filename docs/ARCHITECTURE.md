@@ -30,12 +30,14 @@ account, one nonce and one exact batch. The relayer serializes its own sends to 
 
 ## Trust model
 
-- **Users trust the relayer for liveness only.** It cannot move funds without a fresh owner signature, but
-  accounts accept transactions only from the gas payer, so a relayer outage freezes funds (see SECURITY.md #3).
+- **Users trust the relayer for gasless convenience only.** It cannot move funds without a fresh owner signature.
+  If it goes down, owners can call their account directly (paying gas) or point it at another relayer
+  (SECURITY.md #3).
 - **The sponsor wallet trusts nobody.** It pays only for allow-listed calls with a valid owner signature, after a
   successful simulation, under a per-IP rate limit.
-- **Users trust the market owner** to resolve honestly. `withdrawFees` can only take booked fees, never unclaimed
-  winnings (SECURITY.md #1).
+- **Users trust the market owner** to resolve honestly (SECURITY.md #4, still open). They do not have to trust the
+  owner to show up: an event left unresolved 7 days after it ends can be voided by anyone, refunding every stake.
+  `withdrawFees` can only take booked fees, never stakes or unclaimed winnings (SECURITY.md #1).
 
 ## Configuration
 

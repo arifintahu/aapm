@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import type { Address } from 'viem';
-import { EventStatus } from '@aapm/contracts';
+import { EventStatus, RESOLUTION_WINDOW } from '@aapm/contracts';
 import { publicClient } from '@/lib/chain';
 import { market, usdc } from '@/lib/contracts';
 import type { UserBet } from '@/lib/odds';
@@ -16,12 +16,17 @@ export interface Market {
   totalPool: bigint;
 }
 
-export type Phase = 'open' | 'awaiting' | 'resolved';
+export type Phase = 'open' | 'awaiting' | 'voidable' | 'resolved' | 'cancelled';
 
-/** Open until endTime on the chain clock, then awaiting the owner's resolution. */
+/**
+ * Open until endTime on the chain clock, then awaiting the owner's resolution. If the owner misses the resolution
+ * window, anyone can void the market and everyone gets their stake back.
+ */
 export function phaseOf(m: Market, now: bigint): Phase {
   if (m.status === EventStatus.Resolved) return 'resolved';
-  return now < m.endTime ? 'open' : 'awaiting';
+  if (m.status === EventStatus.Cancelled) return 'cancelled';
+  if (now < m.endTime) return 'open';
+  return now < m.endTime + RESOLUTION_WINDOW ? 'awaiting' : 'voidable';
 }
 
 export function useMarkets() {

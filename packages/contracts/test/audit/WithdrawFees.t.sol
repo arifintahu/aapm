@@ -67,16 +67,16 @@ contract WithdrawFeesTest is Base {
         assertEq(market.accumulatedFees(), 0);
     }
 
-    /// Unchanged behaviour (SECURITY.md #2, still open): with nobody on the winning side no one can claim, so the
-    /// whole losing pool stays withdrawable by the owner, as before this fix.
-    function test_withdrawFees_noWinnersPoolGoesToFees() public {
+    /// With nobody on the winning side every stake is refunded, so no fee is booked (SECURITY.md #2, see
+    /// OpenIssues.t.sol).
+    function test_withdrawFees_noWinnersBooksNoFee() public {
         uint256 id = _createEvent();
         _bet(bob, id, NO, BET);
         _endAndResolve(id, YES);
 
-        assertEq(market.accumulatedFees(), BET);
+        assertEq(market.accumulatedFees(), 0);
+        vm.expectRevert(bytes("No fees to withdraw"));
         market.withdrawFees();
-        assertEq(usdc.balanceOf(address(market)), 0);
     }
 
     /// Whatever the bets and whenever the owner withdraws, every winner can still claim and the market never pays
