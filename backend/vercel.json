@@ -1,8 +1,0 @@
-{
-  "$schema": "https://openapi.vercel.sh/vercel.json",
-  "regions": ["sin1"],
-  "version": 2,
-  "routes": [
-    { "src": "/(.*)", "dest": "/dist/app.js" }
-  ]
-}
