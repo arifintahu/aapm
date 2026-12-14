@@ -4,11 +4,25 @@ import { socialLoginEnabled } from '@/lib/web3auth';
 import { Sheet } from './ui/Sheet';
 import { Spinner } from './ui/Spinner';
 
-export function SignInSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+interface SignInSheetProps {
+  open: boolean;
+  onClose: () => void;
+  /** Called once sign-in succeeds, before the sheet closes. */
+  onSignedIn?: () => void;
+}
+
+export function SignInSheet({ open, onClose, onSignedIn }: SignInSheetProps) {
   const { status, error, signInGuest, signInSocial } = useSession();
   const busy = status === 'connecting';
 
-  const go = (fn: () => Promise<void>) => () => fn().then(onClose, () => undefined);
+  const go = (fn: () => Promise<void>) => () =>
+    fn().then(
+      () => {
+        onSignedIn?.();
+        onClose();
+      },
+      () => undefined,
+    );
 
   return (
     <Sheet open={open} onClose={onClose} title="Sign in to bet" description="No wallet to install, no gas to buy. We create a smart account for you.">

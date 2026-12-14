@@ -1,0 +1,3 @@
+# Keep LF everywhere: forge fmt and the formatters expect it, and Windows checkouts would otherwise get CRLF.
+* text=auto eol=lf
+*.png binary
